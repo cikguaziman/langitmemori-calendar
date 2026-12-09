@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WCC Langit Memori | Semakan Slot Majlis Perkahwinan</title>
+<meta name="description" content="Semak ketersediaan tarikh majlis perkahwinan anda bersama WCC Langit Memori. Melangit Cerita, Memori Bahagia.">
+<meta name="theme-color" content="#D9482B">
+<link rel="icon" href="logolangitmemori.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700;800&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+tailwind.config = { theme: { extend: {
+  colors: { sun:'#F6C26B', dusk:'#F28C38', ember:'#CF3E1F', embdk:'#A82D14', cream:'#FFF8EE', ink:'#3A2418' },
+  fontFamily: { display:['Fraunces','serif'], body:['"Nunito Sans"','sans-serif'] }
+}}};
+</script>
+<style>
+  html{background:#F28C38}
+  body{font-family:'Nunito Sans',sans-serif;color:#3A2418}
+  body::before{content:'';position:fixed;inset:0;z-index:-1;background:#F28C38 url('sunset-background.jpg') center/cover no-repeat}
+  .font-display{font-family:'Fraunces',serif}
+  .day{aspect-ratio:1/1.05;transition:transform .15s,box-shadow .15s}
+  @media(min-width:640px){.day{aspect-ratio:auto;min-height:104px}}
+  .day:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(217,72,43,.2)}
+  .day:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #F28C38;outline-offset:2px}
+  .pop{animation:pop .2s ease-out}
+  @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+  @media(prefers-reduced-motion:reduce){.pop{animation:none}.day{transition:none}}
+  .sky{background:linear-gradient(135deg,#C2410C 0%,#B8361B 100%)}
+  #intro{background:linear-gradient(rgba(58,36,24,.55),rgba(168,45,20,.7)),#B8361B url('sunset-background.jpg') center/cover no-repeat;transition:opacity .6s,visibility .6s}
+  #intro.out{opacity:0;visibility:hidden}
+  .intro-logo{animation:logoIn .9s cubic-bezier(.2,.8,.2,1) both,glow 2s ease-in-out .9s infinite}
+  .intro-t1{animation:rise .7s ease-out .8s both}
+  .intro-t2{animation:rise .7s ease-out 1.3s both}
+  @keyframes logoIn{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  @keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(246,194,107,.55)}50%{box-shadow:0 0 0 22px rgba(246,194,107,0)}}
+  @media(prefers-reduced-motion:reduce){.intro-logo,.intro-t1,.intro-t2{animation:none}}
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<!-- INTRO ANIMASI LOGO (letak intro-logo.mp4 sebelah index.html untuk guna video sendiri) -->
+<div id="intro" class="fixed inset-0 z-[100] flex flex-col items-center justify-center text-center px-6 text-white">
+  <video id="introVideo" class="hidden absolute inset-0 w-full h-full object-cover bg-black" muted playsinline preload="auto"></video>
+  <div id="introArt" class="flex flex-col items-center">
+    <span id="introLogo" class="intro-logo w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-white flex items-center justify-center overflow-hidden text-ember text-6xl shadow-2xl">
+      <img src="logolangitmemori.webp" alt="Logo WCC Langit Memori" class="w-full h-full object-cover" onerror="this.remove();document.getElementById('introLogo').innerHTML='<i class=&quot;fa-solid fa-sun&quot;></i>'">
+    </span>
+    <h2 class="intro-t1 font-display font-extrabold text-3xl sm:text-4xl mt-7">WCC Langit Memori</h2>
+    <p class="intro-t2 mt-2 text-lg font-semibold text-sun">Melangit Cerita, Memori Bahagia</p>
+  </div>
+  <button id="introSkip" class="absolute bottom-6 right-5 text-sm font-bold bg-white/20 hover:bg-white/30 border border-white/40 rounded-full px-4 py-2">Langkau</button>
+</div>
+<script>
+(function(){
+  var el = document.getElementById('intro');
+  try { if (sessionStorage.getItem('wcc_intro')) { el.remove(); return; } } catch (e) {}
+  var done = false, mode = 'wait', v = document.getElementById('introVideo');
+  document.body.style.overflow = 'hidden';
+  function end(){
+    if (done) return; done = true;
+    el.classList.add('out'); document.body.style.overflow = '';
+    try { sessionStorage.setItem('wcc_intro', '1'); } catch (e) {}
+    setTimeout(function(){ el.remove(); }, 700);
+  }
+  document.getElementById('introSkip').onclick = end;
+  v.addEventListener('canplaythrough', function(){
+    if (done || mode !== 'wait') return; mode = 'video';
+    v.classList.remove('hidden'); document.getElementById('introArt').classList.add('hidden');
+    v.play().catch(end); setTimeout(end, 12000);
+  }, { once: true });
+  v.addEventListener('ended', end);
+  setTimeout(function(){ if (mode === 'wait') { mode = 'css'; setTimeout(end, 2200); } }, 1500);
+  v.src = 'intro-logo.mp4';
+})();
+</script>
+
+<!--
+  SQL Supabase (jalankan sekali di SQL Editor):
+  create table bookings (
+    id bigint generated always as identity primary key,
+    date date not null, customer_name text, phone text,
+    slot text default 'Sepanjang Hari', status text default 'booked',
+    package_type text, location text, notes text,
+    created_at timestamptz default now()
+  );
+  alter table bookings enable row level security;
+  create policy "public read"  on bookings for select using (true);
+  create policy "public write" on bookings for all using (true) with check (true);
+-->
+
+<!-- HEADER -->
+<header class="bg-white/95 border-b border-orange-100 sticky top-0 z-30 backdrop-blur">
+  <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+    <a href="#" class="flex items-center gap-3 min-w-0">
+      <span id="logoSlot" class="w-11 h-11 rounded-full sky flex items-center justify-center overflow-hidden shrink-0 text-white">
+        <img src="logolangitmemori.webp" alt="Logo WCC Langit Memori" class="w-full h-full object-cover" onerror="this.remove();document.getElementById('logoSlot').innerHTML='<i class=&quot;fa-solid fa-sun&quot;></i>'">
+      </span>
+      <span class="min-w-0">
+        <span class="block font-display font-bold text-lg leading-tight truncate">WCC Langit Memori</span>
+        <span class="block text-xs text-orange-700 truncate">Melangit Cerita, Memori Bahagia</span>
+      </span>
+    </a>
+    <button id="adminBtn" onclick="adminBtnClick()" class="shrink-0 text-sm font-bold text-embdk border border-orange-200 hover:bg-orange-50 rounded-full px-4 py-2">
+      <i class="fa-solid fa-lock mr-1"></i><span id="adminBtnTxt">Masuk Admin</span>
+    </button>
+  </div>
+</header>
+
+<!-- ADMIN BANNER -->
+<div id="adminBanner" class="hidden bg-ink text-white">
+  <div class="max-w-5xl mx-auto px-4 py-2 text-sm flex flex-wrap items-center justify-between gap-2">
+    <span><i class="fa-solid fa-user-shield text-sun mr-2"></i><b>Mod Admin aktif.</b> Klik mana-mana tarikh untuk tambah atau ubah tempahan.</span>
+    <span id="stats" class="text-sun font-semibold"></span>
+  </div>
+</div>
+
+<main class="flex-1">
+  <!-- HERO / BANNER PELANGGAN -->
+  <section class="max-w-5xl mx-auto px-3 sm:px-4 pt-6">
+    <div class="bg-white/95 border-t-4 border-ember rounded-2xl shadow-xl p-5 sm:p-8 flex flex-col sm:flex-row items-center gap-5 sm:gap-6 text-center sm:text-left">
+      <span id="heroLogo" class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-orange-50 ring-4 ring-orange-200 flex items-center justify-center overflow-hidden shrink-0 text-ember text-4xl">
+        <img src="logolangitmemori.webp" alt="Logo WCC Langit Memori" class="w-full h-full object-cover" onerror="this.remove();document.getElementById('heroLogo').innerHTML='<i class=&quot;fa-solid fa-camera-retro&quot;></i>'">
+      </span>
+      <div>
+        <h1 class="font-display font-extrabold text-3xl sm:text-4xl leading-tight text-ink">Semak tarikh majlis anda</h1>
+        <p class="mt-2 text-stone-700 max-w-xl">Pilih tarikh pada kalendar untuk melihat sama ada slot Wedding Content Creator masih kosong, kemudian terus hubungi kami melalui WhatsApp.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="max-w-5xl mx-auto px-3 sm:px-4 py-6">
+    <!-- LEGEND -->
+    <div class="bg-white/95 rounded-2xl shadow-md p-3 mb-4 flex flex-wrap gap-2 text-xs font-bold">
+      <span class="px-3 py-1.5 rounded-full bg-white border border-orange-100"><span class="inline-block w-2.5 h-2.5 rounded-full bg-green-500 mr-1.5"></span>Tersedia</span>
+      <span class="px-3 py-1.5 rounded-full bg-ember text-white"><span class="inline-block w-2.5 h-2.5 rounded-full bg-white mr-1.5"></span>Penuh / Ditempah</span>
+      <span class="px-3 py-1.5 rounded-full bg-amber-100 border border-amber-300"><span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 mr-1.5"></span>Pagi / Malam Kosong</span>
+      <span class="px-3 py-1.5 rounded-full bg-stone-200 text-stone-600"><span class="inline-block w-2.5 h-2.5 rounded-full bg-stone-400 mr-1.5"></span>Selesai</span>
+    </div>
+
+    <!-- CALENDAR -->
+    <div class="bg-white rounded-2xl shadow-lg shadow-orange-100 border border-orange-100 overflow-hidden">
+      <div class="sky text-white px-3 sm:px-5 py-4 flex items-center justify-between gap-2">
+        <button onclick="changeMonth(-1)" aria-label="Bulan sebelum" class="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30"><i class="fa-solid fa-chevron-left"></i></button>
+        <div class="text-center">
+          <h2 id="monthTitle" class="font-display font-bold text-xl sm:text-2xl"></h2>
+          <button onclick="goToday()" class="mt-1 text-xs font-bold bg-white text-embdk rounded-full px-3 py-1 hover:bg-orange-50">Hari Ini</button>
+        </div>
+        <button onclick="changeMonth(1)" aria-label="Bulan seterusnya" class="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30"><i class="fa-solid fa-chevron-right"></i></button>
+      </div>
+      <div class="grid grid-cols-7 text-center text-xs sm:text-sm font-bold text-orange-800 bg-orange-50 py-2">
+        <div>Ahd</div><div>Isn</div><div>Sel</div><div>Rab</div><div>Kha</div><div>Jum</div><div>Sab</div>
+      </div>
+      <div id="grid" class="grid grid-cols-7 gap-1 sm:gap-1.5 p-1.5 sm:p-3"></div>
+    </div>
+    <p id="syncNote" class="empty:hidden inline-block bg-white/95 text-xs text-stone-700 font-semibold rounded-full px-3 py-1.5 mt-3"></p>
+
+    <!-- ADMIN LIST -->
+    <div id="adminPanel" class="hidden mt-8">
+      <div class="bg-white rounded-2xl shadow-lg shadow-orange-100 border border-orange-100 p-4 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h2 class="font-display font-bold text-xl">Rekod Tempahan</h2>
+          <button onclick="adminDay(ymd(new Date()))" class="bg-ember hover:bg-embdk text-white font-bold text-sm rounded-full px-4 py-2"><i class="fa-solid fa-plus mr-1"></i>Tambah Tempahan</button>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2 mb-4">
+          <input id="q" oninput="renderList()" type="search" placeholder="Cari nama, telefon, lokasi atau pakej" class="flex-1 border border-orange-200 rounded-xl px-4 py-2.5 bg-cream">
+          <div id="filters" class="flex gap-1 bg-orange-50 rounded-xl p-1 text-sm font-bold"></div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm min-w-[640px]">
+            <thead><tr class="text-left text-orange-800 border-b border-orange-100">
+              <th class="py-2 pr-3">Tarikh</th><th class="pr-3">Pelanggan</th><th class="pr-3">Slot</th><th class="pr-3">Pakej</th><th class="pr-3">Lokasi</th><th>Status</th>
+            </tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p id="empty" class="hidden text-center text-stone-500 py-8">Tiada rekod ditemui.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- FOOTER -->
+<footer class="bg-ink text-white mt-8">
+  <div class="max-w-5xl mx-auto px-4 py-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
+    <div>
+      <p class="font-display font-bold text-xl">WCC Langit Memori</p>
+      <p class="text-sun text-sm">Melangit Cerita, Memori Bahagia</p>
+    </div>
+    <div class="flex flex-col gap-2 text-sm">
+      <a href="https://instagram.com/langitmemori" target="_blank" rel="noopener" class="hover:text-sun"><i class="fa-brands fa-instagram w-5"></i>instagram.com/langitmemori</a>
+      <a id="footWa" href="#" target="_blank" rel="noopener" class="hover:text-sun"><i class="fa-brands fa-whatsapp w-5"></i><span id="footWaTxt">+60174467698</span></a>
+      <button onclick="waSettings()" class="text-left text-white/80 hover:text-sun"><i class="fa-solid fa-gear w-5"></i>Tetapan No. WhatsApp</button>
+    </div>
+  </div>
+  <div class="border-t border-white/10 text-center text-xs text-white/75 py-3">&copy; <span id="yr"></span> WCC Langit Memori. Hak cipta terpelihara.</div>
+</footer>
+
+<!-- MODAL -->
+<div id="modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 bg-ink/60" onclick="if(event.target===this)closeM()">
+  <div id="mc" class="pop bg-white rounded-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl" role="dialog" aria-modal="true"></div>
+</div>
+<div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] bg-ink text-white text-sm font-semibold rounded-full px-5 py-2.5 shadow-xl"></div>
+
+<script>
+/* ===== KONFIGURASI ===== */
+const SUPABASE_URL = '';       // contoh: https://xxxx.supabase.co
+const SUPABASE_ANON_KEY = '';  // anon public key
+const ADMIN_PIN = '030701';
+const DEFAULT_WA = '60174467698';
+const LS_DATA = 'wcc_bookings', LS_WA = 'wcc_wa_number';
+
+const sb = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+const MONTHS = ['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'];
+const DAYS = ['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
+
+let bookings = [], view = new Date(), admin = sessionStorage.getItem('wcc_admin') === '1', filter = 'all', usingLocal = !sb;
+view.setDate(1);
+
+/* ===== UTIL ===== */
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const todayStr = () => ymd(new Date());
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDate = ds => { const [y,m,d] = ds.split('-').map(Number); const dt = new Date(y,m-1,d); return `${DAYS[dt.getDay()]}, ${d} ${MONTHS[m-1]} ${y}`; };
+const waNum = () => (localStorage.getItem(LS_WA) || DEFAULT_WA).replace(/\D/g, '');
+const waLink = msg => `https://wa.me/${waNum()}?text=${encodeURIComponent(msg)}`;
+function toast(t){ const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(()=>el.classList.add('hidden'), 3200); }
+function openM(html){ $('mc').innerHTML = html; $('modal').classList.remove('hidden'); $('mc').classList.remove('pop'); void $('mc').offsetWidth; $('mc').classList.add('pop'); }
+function closeM(){ $('modal').classList.add('hidden'); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeM(); });
+
+/* ===== DATA ===== */
+const persist = () => localStorage.setItem(LS_DATA, JSON.stringify(bookings));
+async function loadData(){
+  try { bookings = JSON.parse(localStorage.getItem(LS_DATA) || '[]'); } catch { bookings = []; }
+  if (sb) {
+    try {
+      const { data, error } = await sb.from('bookings').select('*').order('date', { ascending: true });
+      if (error) throw error;
+      bookings = data; usingLocal = false; persist();
+    } catch (e) { usingLocal = true; console.warn('Supabase gagal, guna localStorage', e); }
+  }
+  $('syncNote').textContent = usingLocal ? 'Data dipaparkan daripada storan setempat peranti ini.' : '';
+}
+async function saveBooking(b){
+  const row = { date:b.date, customer_name:b.customer_name, phone:b.phone, slot:b.slot, status:b.status, package_type:b.package_type, location:b.location, notes:b.notes };
+  const isNew = !b.id;
+  if (sb) {
+    try {
+      if (isNew) { const { data, error } = await sb.from('bookings').insert(row).select().single(); if (error) throw error; b.id = data.id; }
+      else { const { error } = await sb.from('bookings').update(row).eq('id', b.id); if (error) throw error; }
+    } catch (e) { toast('Supabase tidak dapat dihubungi. Disimpan secara setempat.'); usingLocal = true; if (isNew) b.id = 'l' + Date.now(); }
+  } else if (isNew) b.id = 'l' + Date.now();
+  const i = bookings.findIndex(x => String(x.id) === String(b.id));
+  if (i >= 0) bookings[i] = { ...bookings[i], ...b }; else bookings.push(b);
+  persist();
+}
+async function removeBooking(id){
+  if (sb && !String(id).startsWith('l')) {
+    try { const { error } = await sb.from('bookings').delete().eq('id', id); if (error) throw error; }
+    catch (e) { toast('Supabase tidak dapat dihubungi. Dipadam secara setempat.'); usingLocal = true; }
+  }
+  bookings = bookings.filter(b => String(b.id) !== String(id)); persist();
+}
+
+/* ===== STATUS HARI ===== */
+function dayInfo(ds){
+  const list = bookings.filter(b => b.date === ds);
+  const past = ds < todayStr();
+  if (!list.length) return { t: past ? 'past' : 'free', list };
+  const active = list.filter(b => b.status !== 'done');
+  if (!active.length || past) return { t: 'done', list };
+  const full = active.some(b => b.slot === 'Sepanjang Hari') || (active.some(b => b.slot === 'Pagi') && active.some(b => b.slot === 'Malam'));
+  if (full) return { t: 'full', list };
+  return { t: active.some(b => b.slot === 'Pagi') ? 'malam' : 'pagi', list };
+}
+
+/* ===== KALENDAR ===== */
+function renderCal(){
+  $('monthTitle').textContent = `${MONTHS[view.getMonth()]} ${view.getFullYear()}`;
+  const first = new Date(view.getFullYear(), view.getMonth(), 1).getDay();
+  const total = new Date(view.getFullYear(), view.getMonth()+1, 0).getDate();
+  let h = '';
+  for (let i = 0; i < first; i++) h += '<div></div>';
+  for (let d = 1; d <= total; d++) {
+    const ds = `${view.getFullYear()}-${pad(view.getMonth()+1)}-${pad(d)}`;
+    const { t, list } = dayInfo(ds);
+    const isToday = ds === todayStr();
+    let cls = 'bg-white border-orange-100 text-ink', badge = '<span class="bg-green-100 text-green-800">Tersedia</span>', dis = '';
+    if (t === 'full') { cls = 'bg-ember border-embdk text-white'; badge = '<span class="bg-white text-embdk !font-extrabold">PENUH</span>'; }
+    else if (t === 'malam') { cls = 'bg-amber-100 border-amber-300 text-ink'; badge = '<span class="bg-amber-400 text-amber-950">Malam Kosong</span>'; }
+    else if (t === 'pagi') { cls = 'bg-amber-100 border-amber-300 text-ink'; badge = '<span class="bg-amber-400 text-amber-950">Pagi Kosong</span>'; }
+    else if (t === 'done') { cls = 'bg-stone-100 border-stone-200 text-stone-500'; badge = '<span class="bg-stone-200 text-stone-600">Selesai</span>'; }
+    else if (t === 'past') { cls = 'bg-stone-50 border-stone-200 text-stone-400'; badge = ''; if (!admin) dis = 'disabled'; }
+    const name = admin && list.length ? `<span class="hidden sm:block text-[11px] truncate w-full opacity-90">${esc(list[0].customer_name)}${list.length>1?' +'+(list.length-1):''}</span>` : '';
+    h += `<button ${dis} onclick="dayClick('${ds}')" aria-label="${fmtDate(ds)}" class="day relative flex flex-col items-center justify-between rounded-lg sm:rounded-xl border p-1 sm:p-2 ${cls} ${isToday ? 'ring-2 ring-embdk ring-offset-1' : ''}">
+      <span class="font-bold text-sm sm:text-lg leading-none">${d}</span>${name}
+      <span class="w-full text-center [&>span]:block [&>span]:rounded-full [&>span]:px-0.5 [&>span]:py-0.5 [&>span]:text-[8px] sm:[&>span]:text-[11px] [&>span]:font-bold [&>span]:leading-tight">${badge}</span>
+    </button>`;
+  }
+  $('grid').innerHTML = h;
+}
+function changeMonth(n){ view.setMonth(view.getMonth() + n); renderCal(); }
+function goToday(){ view = new Date(); view.setDate(1); renderCal(); }
+
+/* ===== KLIK TARIKH ===== */
+function dayClick(ds){
+  if (admin) return adminDay(ds);
+  const { t } = dayInfo(ds);
+  if (t === 'full') return fullModal(ds);
+  if (t === 'free' || t === 'pagi' || t === 'malam') return availModal(ds, t);
+  openM(`<div class="text-center"><div class="w-14 h-14 mx-auto rounded-full bg-stone-100 text-stone-500 flex items-center justify-center text-2xl mb-3"><i class="fa-solid fa-circle-check"></i></div>
+    <h3 class="font-display font-bold text-xl">${fmtDate(ds)}</h3><p class="text-stone-600 mt-2">Tarikh ini telah berlalu.</p>
+    <button onclick="closeM()" class="mt-5 w-full border border-orange-200 rounded-xl py-3 font-bold">Tutup</button></div>`);
+}
+function availModal(ds, t){
+  const note = t === 'free' ? 'Slot sepanjang hari masih kosong.' : (t === 'malam' ? 'Slot malam masih kosong. Slot pagi telah ditempah.' : 'Slot pagi masih kosong. Slot malam telah ditempah.');
+  const msg = `Salam WCC Langit Memori, saya berminat untuk menempah slot Wedding Content Creator untuk majlis pada ${fmtDate(ds)}. Boleh saya tahu ketersediaan dan pakej yang ada? Terima kasih.`;
+  openM(`<div class="text-center">
+    <div class="w-14 h-14 mx-auto rounded-full bg-green-100 text-green-700 flex items-center justify-center text-2xl mb-3"><i class="fa-solid fa-calendar-check"></i></div>
+    <span class="inline-block bg-green-100 text-green-800 text-xs font-bold rounded-full px-3 py-1">${t === 'free' ? 'Boleh Tempah' : 'Slot Separuh Kosong'}</span>
+    <h3 class="font-display font-bold text-xl mt-2">${fmtDate(ds)}</h3>
+    <p class="text-stone-600 mt-2">${note}</p>
+    <a href="${waLink(msg)}" target="_blank" rel="noopener" class="mt-5 flex items-center justify-center gap-2 w-full bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl py-3"><i class="fa-brands fa-whatsapp text-xl"></i>Tempah melalui WhatsApp</a>
+    <button onclick="closeM()" class="mt-2 w-full text-stone-600 py-2 font-semibold">Tutup</button></div>`);
+}
+function fullModal(ds){
+  const msg = `Salam WCC Langit Memori, saya ingin bertanya tentang waiting list untuk majlis pada ${fmtDate(ds)} sekiranya ada pembatalan. Terima kasih.`;
+  openM(`<div class="text-center">
+    <div class="w-14 h-14 mx-auto rounded-full bg-ember text-white flex items-center justify-center text-2xl mb-3"><i class="fa-solid fa-calendar-xmark"></i></div>
+    <span class="inline-block bg-ember text-white text-xs font-extrabold rounded-full px-3 py-1">PENUH</span>
+    <h3 class="font-display font-bold text-xl mt-2">${fmtDate(ds)}</h3>
+    <p class="text-stone-600 mt-2">Maaf, slot pada tarikh ini sudah penuh. Anda boleh bertanya tentang waiting list jika ada pembatalan.</p>
+    <a href="${waLink(msg)}" target="_blank" rel="noopener" class="mt-5 flex items-center justify-center gap-2 w-full bg-ember hover:bg-embdk text-white font-bold rounded-xl py-3"><i class="fa-brands fa-whatsapp text-xl"></i>Tanya waiting list</a>
+    <button onclick="closeM()" class="mt-2 w-full text-stone-600 py-2 font-semibold">Tutup</button></div>`);
+}
+
+/* ===== TETAPAN WHATSAPP ===== */
+function waSettings(){
+  openM(`<h3 class="font-display font-bold text-xl mb-1">Tetapan No. WhatsApp</h3>
+    <p class="text-sm text-stone-600 mb-4">Nombor ini digunakan untuk butang WhatsApp pada peranti ini. Guna format kod negara tanpa tanda +.</p>
+    <label class="text-sm font-bold" for="waIn">No. WhatsApp</label>
+    <input id="waIn" inputmode="numeric" value="${esc(waNum())}" class="w-full mt-1 border border-orange-200 rounded-xl px-4 py-3 bg-cream" placeholder="60174467698">
+    <div class="grid grid-cols-2 gap-2 mt-4">
+      <button onclick="localStorage.removeItem('${LS_WA}');updateWa();closeM();toast('Dikembalikan ke nombor asal')" class="border border-orange-200 rounded-xl py-3 font-bold">Set semula</button>
+      <button onclick="saveWa()" class="bg-ember hover:bg-embdk text-white rounded-xl py-3 font-bold">Simpan</button>
+    </div>`);
+}
+function saveWa(){
+  const v = $('waIn').value.replace(/\D/g, '');
+  if (v.length < 9) return toast('Masukkan no. WhatsApp yang sah.');
+  localStorage.setItem(LS_WA, v); updateWa(); closeM(); toast('No. WhatsApp disimpan');
+}
+function updateWa(){
+  const n = waNum();
+  $('footWa').href = `https://wa.me/${n}`;
+  $('footWaTxt').textContent = '+' + n;
+}
+
+/* ===== ADMIN ===== */
+function adminBtnClick(){ admin ? logout() : pinModal(); }
+function pinModal(){
+  openM(`<h3 class="font-display font-bold text-xl mb-4"><i class="fa-solid fa-lock text-ember mr-2"></i>Masuk Admin</h3>
+    <label class="text-sm font-bold" for="pinIn">PIN</label>
+    <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="6" class="w-full mt-1 border border-orange-200 rounded-xl px-4 py-3 bg-cream text-center text-xl tracking-[.5em]" onkeydown="if(event.key==='Enter')checkPin()">
+    <p id="pinErr" class="hidden text-sm text-ember font-semibold mt-2">PIN tidak tepat.</p>
+    <div class="grid grid-cols-2 gap-2 mt-4">
+      <button onclick="closeM()" class="border border-orange-200 rounded-xl py-3 font-bold">Batal</button>
+      <button onclick="checkPin()" class="bg-ember hover:bg-embdk text-white rounded-xl py-3 font-bold">Masuk</button>
+    </div>`);
+  setTimeout(() => $('pinIn') && $('pinIn').focus(), 50);
+}
+function checkPin(){
+  if ($('pinIn').value === ADMIN_PIN) { admin = true; sessionStorage.setItem('wcc_admin', '1'); closeM(); applyAdmin(); toast('Mod admin diaktifkan'); }
+  else { $('pinErr').classList.remove('hidden'); $('pinIn').value = ''; $('pinIn').focus(); }
+}
+function logout(){ admin = false; sessionStorage.removeItem('wcc_admin'); applyAdmin(); toast('Anda telah keluar daripada mod admin'); }
+function applyAdmin(){
+  $('adminBanner').classList.toggle('hidden', !admin);
+  $('adminPanel').classList.toggle('hidden', !admin);
+  $('adminBtnTxt').textContent = admin ? 'Keluar Admin' : 'Masuk Admin';
+  $('adminBtn').querySelector('i').className = admin ? 'fa-solid fa-right-from-bracket mr-1' : 'fa-solid fa-lock mr-1';
+  refresh();
+}
+function refresh(){
+  renderCal();
+  if (!admin) return;
+  const t = todayStr(), up = bookings.filter(b => b.date >= t && b.status !== 'done').length;
+  $('stats').textContent = `${bookings.length} rekod, ${up} akan datang`;
+  renderList();
+}
+const FILTERS = [['all','Semua'],['upcoming','Akan Datang'],['done','Selesai']];
+function renderList(){
+  $('filters').innerHTML = FILTERS.map(([k,l]) => `<button onclick="filter='${k}';renderList()" class="px-3 py-1.5 rounded-lg ${filter===k?'bg-ember text-white':'text-orange-800 hover:bg-white'}">${l}</button>`).join('');
+  const q = $('q').value.trim().toLowerCase(), t = todayStr();
+  const rows = bookings.filter(b => {
+    const done = b.status === 'done' || b.date < t;
+    if (filter === 'upcoming' && done) return false;
+    if (filter === 'done' && !done) return false;
+    return !q || [b.customer_name, b.phone, b.location, b.package_type, b.date].some(v => String(v || '').toLowerCase().includes(q));
+  }).sort((a, b) => filter === 'done' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date));
+  $('rows').innerHTML = rows.map(b => {
+    const done = b.status === 'done' || b.date < t;
+    return `<tr class="border-b border-orange-50 hover:bg-orange-50 cursor-pointer" onclick="adminForm('${b.date}','${b.id}')">
+      <td class="py-3 pr-3 font-bold whitespace-nowrap">${fmtDate(b.date)}</td>
+      <td class="pr-3">${esc(b.customer_name)}<div class="text-xs text-stone-500">${esc(b.phone)}</div></td>
+      <td class="pr-3">${esc(b.slot)}</td><td class="pr-3">${esc(b.package_type) || '-'}</td><td class="pr-3">${esc(b.location) || '-'}</td>
+      <td><span class="rounded-full px-2.5 py-1 text-xs font-bold ${done ? 'bg-stone-200 text-stone-600' : 'bg-amber-100 text-amber-900'}">${done ? 'Selesai' : 'Ditempah'}</span></td></tr>`;
+  }).join('');
+  $('empty').classList.toggle('hidden', rows.length > 0);
+}
+function adminDay(ds){
+  const list = bookings.filter(b => b.date === ds);
+  if (!list.length) return adminForm(ds);
+  openM(`<h3 class="font-display font-bold text-xl">${fmtDate(ds)}</h3>
+    <p class="text-sm text-stone-600 mb-3">Pilih tempahan untuk diubah atau tambah slot lain.</p>
+    <div class="space-y-2">${list.map(b => `<button onclick="adminForm('${ds}','${b.id}')" class="w-full text-left border border-orange-200 hover:bg-orange-50 rounded-xl p-3">
+      <span class="font-bold">${esc(b.customer_name)}</span> <span class="text-xs rounded-full px-2 py-0.5 ${b.status==='done'?'bg-stone-200':'bg-amber-100'} ml-1">${b.status==='done'?'Selesai':esc(b.slot)}</span>
+      <span class="block text-xs text-stone-500">${esc(b.phone)} ${b.package_type ? '- ' + esc(b.package_type) : ''}</span></button>`).join('')}</div>
+    <button onclick="adminForm('${ds}')" class="mt-3 w-full bg-ember hover:bg-embdk text-white font-bold rounded-xl py-3"><i class="fa-solid fa-plus mr-1"></i>Tambah tempahan</button>
+    <button onclick="closeM()" class="mt-2 w-full text-stone-600 py-2 font-semibold">Tutup</button>`);
+}
+function adminForm(ds, id){
+  const b = id ? bookings.find(x => String(x.id) === String(id)) : null;
+  const v = k => esc(b ? b[k] : '');
+  const inp = 'w-full mt-1 border border-orange-200 rounded-xl px-3 py-2.5 bg-cream';
+  openM(`<h3 class="font-display font-bold text-xl mb-3">${b ? 'Ubah' : 'Tambah'} Tempahan</h3>
+    <input type="hidden" id="fId" value="${b ? esc(b.id) : ''}">
+    <div class="space-y-3 text-sm font-bold">
+      <label class="block">Tarikh<input id="fDate" type="date" value="${esc(ds)}" class="${inp}"></label>
+      <label class="block">Nama pelanggan<input id="fName" value="${v('customer_name')}" class="${inp}"></label>
+      <label class="block">No. telefon<input id="fPhone" inputmode="tel" value="${v('phone')}" class="${inp}"></label>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block">Slot<select id="fSlot" class="${inp}">${['Sepanjang Hari','Pagi','Malam'].map(s => `<option ${b && b.slot === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+        <label class="block">Status<select id="fStatus" class="${inp}"><option value="booked" ${b && b.status!=='done' || !b ? 'selected' : ''}>Ditempah</option><option value="done" ${b && b.status==='done' ? 'selected' : ''}>Selesai</option></select></label>
+      </div>
+      <label class="block">Pakej<input id="fPkg" value="${v('package_type')}" class="${inp}" placeholder="cth: Pakej Nikah"></label>
+      <label class="block">Lokasi<input id="fLoc" value="${v('location')}" class="${inp}"></label>
+      <label class="block">Catatan<textarea id="fNotes" rows="2" class="${inp}">${v('notes')}</textarea></label>
+    </div>
+    <button onclick="submitForm()" class="mt-4 w-full bg-ember hover:bg-embdk text-white font-bold rounded-xl py-3">Simpan</button>
+    ${b ? `<div class="grid grid-cols-2 gap-2 mt-2">
+      <button onclick="toggleDone('${b.id}')" class="border border-orange-300 text-embdk rounded-xl py-2.5 font-bold">${b.status === 'done' ? 'Buka Semula' : 'Tandakan Selesai'}</button>
+      <button onclick="delBooking('${b.id}')" class="border border-red-300 text-red-700 rounded-xl py-2.5 font-bold"><i class="fa-solid fa-trash mr-1"></i>Padam</button></div>` : ''}
+    <button onclick="closeM()" class="mt-2 w-full text-stone-600 py-2 font-semibold">Batal</button>`);
+}
+async function submitForm(){
+  const date = $('fDate').value, name = $('fName').value.trim();
+  if (!date) return toast('Sila pilih tarikh.');
+  if (!name) return toast('Sila isi nama pelanggan.');
+  const id = $('fId').value;
+  const b = { id: id || undefined, date, customer_name: name, phone: $('fPhone').value.trim(), slot: $('fSlot').value, status: $('fStatus').value, package_type: $('fPkg').value.trim(), location: $('fLoc').value.trim(), notes: $('fNotes').value.trim() };
+  await saveBooking(b); closeM(); refresh(); toast('Tempahan disimpan');
+}
+async function toggleDone(id){
+  const b = bookings.find(x => String(x.id) === String(id)); if (!b) return;
+  await saveBooking({ ...b, status: b.status === 'done' ? 'booked' : 'done' });
+  closeM(); refresh(); toast(b.status === 'done' ? 'Tarikh dibuka semula' : 'Ditandakan selesai');
+}
+function delBooking(id){
+  openM(`<div class="text-center"><h3 class="font-display font-bold text-xl">Padam tempahan ini?</h3>
+    <p class="text-stone-600 mt-2 text-sm">Tarikh akan kembali kosong dan boleh ditempah semula.</p>
+    <div class="grid grid-cols-2 gap-2 mt-4">
+      <button onclick="closeM()" class="border border-orange-200 rounded-xl py-3 font-bold">Batal</button>
+      <button onclick="confirmDel('${id}')" class="bg-red-600 hover:bg-red-700 text-white rounded-xl py-3 font-bold">Padam</button></div></div>`);
+}
+async function confirmDel(id){ await removeBooking(id); closeM(); refresh(); toast('Tempahan dipadam'); }
+
+/* ===== MULA ===== */
+(async function init(){
+  $('yr').textContent = new Date().getFullYear();
+  updateWa();
+  await loadData();
+  applyAdmin();
+})();
+</script>
+</body>
+</html>
