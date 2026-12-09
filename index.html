@@ -32,7 +32,7 @@ tailwind.config = { theme: { extend: {
   @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
   @media(prefers-reduced-motion:reduce){.pop{animation:none}.day{transition:none}}
   .sky{background:linear-gradient(135deg,#C2410C 0%,#B8361B 100%)}
-  #intro{background:linear-gradient(rgba(58,36,24,.55),rgba(168,45,20,.7)),#B8361B url('sunset-background.jpg') center/cover no-repeat;transition:opacity .6s,visibility .6s}
+  #intro{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;padding:0 1.5rem;background:linear-gradient(rgba(58,36,24,.55),rgba(168,45,20,.7)),#B8361B url('sunset-background.jpg') center/cover no-repeat;transition:opacity .6s,visibility .6s}
   #intro.out{opacity:0;visibility:hidden}
   .intro-logo{animation:logoIn .9s cubic-bezier(.2,.8,.2,1) both,glow 2s ease-in-out .9s infinite}
   .intro-t1{animation:rise .7s ease-out .8s both}
@@ -45,9 +45,9 @@ tailwind.config = { theme: { extend: {
 </head>
 <body class="min-h-screen flex flex-col">
 
-<!-- INTRO ANIMASI LOGO (letak intro-logo.mp4 sebelah index.html untuk guna video sendiri) -->
-<div id="intro" class="fixed inset-0 z-[100] flex flex-col items-center justify-center text-center px-6 text-white">
-  <video id="introVideo" class="hidden absolute inset-0 w-full h-full object-cover bg-black" muted playsinline preload="auto"></video>
+<!-- INTRO ANIMASI LOGO (letak intro-logo.mp4 sebelah index.html untuk guna video sendiri; tambah ?intro pada link untuk paksa tayang semula) -->
+<div id="intro">
+  <video id="introVideo" muted playsinline webkit-playsinline preload="auto" style="display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000"></video>
   <div id="introArt" class="flex flex-col items-center">
     <span id="introLogo" class="intro-logo w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-white flex items-center justify-center overflow-hidden text-ember text-6xl shadow-2xl">
       <img src="langit-memori-logo.png" alt="Logo WCC Langit Memori" class="w-full h-full object-cover" onerror="this.remove();document.getElementById('introLogo').innerHTML='<i class=&quot;fa-solid fa-sun&quot;></i>'">
@@ -55,13 +55,15 @@ tailwind.config = { theme: { extend: {
     <h2 class="intro-t1 font-display font-extrabold text-3xl sm:text-4xl mt-7">WCC Langit Memori</h2>
     <p class="intro-t2 mt-2 text-lg font-semibold text-sun">Melangit Cerita, Memori Bahagia</p>
   </div>
-  <button id="introSkip" class="absolute bottom-6 right-5 text-sm font-bold bg-white/20 hover:bg-white/30 border border-white/40 rounded-full px-4 py-2">Langkau</button>
+  <button id="introSkip" class="z-10 absolute bottom-6 right-5 text-sm font-bold bg-white/20 hover:bg-white/30 border border-white/40 rounded-full px-4 py-2">Langkau</button>
 </div>
 <script>
 (function(){
   var el = document.getElementById('intro');
-  try { if (sessionStorage.getItem('wcc_intro')) { el.remove(); return; } } catch (e) {}
-  var done = false, mode = 'wait', v = document.getElementById('introVideo');
+  var force = /[?&]intro\b/.test(location.search);
+  try { if (!force && sessionStorage.getItem('wcc_intro')) { el.remove(); return; } } catch (e) {}
+  var done = false, mode = 'wait', t0 = Date.now(), waitT;
+  var v = document.getElementById('introVideo'), art = document.getElementById('introArt');
   document.body.style.overflow = 'hidden';
   function end(){
     if (done) return; done = true;
@@ -69,15 +71,24 @@ tailwind.config = { theme: { extend: {
     try { sessionStorage.setItem('wcc_intro', '1'); } catch (e) {}
     setTimeout(function(){ el.remove(); }, 700);
   }
+  // Jika video gagal/disekat (cth. Mod Jimat Bateri), kekal guna animasi logo CSS
+  function useCss(){
+    if (done || mode === 'css') return; mode = 'css'; clearTimeout(waitT);
+    try { v.pause(); } catch (e) {}
+    v.style.display = 'none'; art.style.display = '';
+    setTimeout(end, Math.max(900, 3500 - (Date.now() - t0)));
+  }
   document.getElementById('introSkip').onclick = end;
-  v.addEventListener('canplaythrough', function(){
-    if (done || mode !== 'wait') return; mode = 'video';
-    v.classList.remove('hidden'); document.getElementById('introArt').classList.add('hidden');
-    v.play().catch(end); setTimeout(end, 12000);
+  v.muted = true; v.defaultMuted = true; v.setAttribute('playsinline', '');
+  v.addEventListener('playing', function(){
+    if (done || mode !== 'wait') return; mode = 'video'; clearTimeout(waitT);
+    v.style.display = 'block'; art.style.display = 'none'; setTimeout(end, 15000);
   }, { once: true });
   v.addEventListener('ended', end);
-  setTimeout(function(){ if (mode === 'wait') { mode = 'css'; setTimeout(end, 2200); } }, 1500);
-  v.src = 'intro-logo.mp4';
+  v.addEventListener('error', useCss);
+  waitT = setTimeout(useCss, 2200);
+  v.src = 'intro-logo.mp4'; v.load();
+  var p = v.play(); if (p && p.catch) p.catch(useCss);
 })();
 </script>
 
