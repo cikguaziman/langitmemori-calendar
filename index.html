@@ -12,7 +12,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700;800&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 tailwind.config = { theme: { extend: {
   colors: { sun:'#F6C26B', dusk:'#F28C38', ember:'#CF3E1F', embdk:'#A82D14', cream:'#FFF8EE', ink:'#3A2418' },
@@ -92,19 +91,7 @@ tailwind.config = { theme: { extend: {
 })();
 </script>
 
-<!--
-  SQL Supabase (jalankan sekali di SQL Editor):
-  create table bookings (
-    id bigint generated always as identity primary key,
-    date date not null, customer_name text, phone text,
-    slot text default 'Sepanjang Hari', status text default 'booked',
-    package_type text, location text, notes text,
-    created_at timestamptz default now()
-  );
-  alter table bookings enable row level security;
-  create policy "public read"  on bookings for select using (true);
-  create policy "public write" on bookings for all using (true) with check (true);
--->
+<!-- Data tempahan disimpan dalam Google Sheets melalui Google Apps Script (lihat Code.gs). Isi APPS_SCRIPT_URL dalam skrip di bawah. -->
 
 <!-- HEADER -->
 <header class="bg-white/95 border-b border-orange-100 sticky top-0 z-30 backdrop-blur">
@@ -170,7 +157,7 @@ tailwind.config = { theme: { extend: {
       </div>
       <div id="grid" class="grid grid-cols-7 gap-1 sm:gap-1.5 p-1.5 sm:p-3"></div>
     </div>
-    <p id="syncNote" class="empty:hidden inline-block bg-white/95 text-xs text-stone-700 font-semibold rounded-full px-3 py-1.5 mt-3"></p>
+    <p id="syncNote" class="empty:hidden inline-block bg-white/95 text-xs text-stone-700 font-semibold rounded-2xl px-3 py-1.5 mt-3"></p>
 
     <!-- ADMIN LIST -->
     <div id="adminPanel" class="hidden mt-8">
@@ -221,17 +208,20 @@ tailwind.config = { theme: { extend: {
 
 <script>
 /* ===== KONFIGURASI ===== */
-const SUPABASE_URL = '';       // contoh: https://xxxx.supabase.co
-const SUPABASE_ANON_KEY = '';  // anon public key
-const ADMIN_PIN = '030701';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzRGfL1J9bh36X96pfrQdUzgD4dTK_hqa33qlcYFAPMd_H-hFlvhaHaKoeNR8UCzo3e/exec';  // tampal URL Web App Google Apps Script (berakhir dengan /exec)
+// Hash PIN ini digunakan HANYA dalam mod setempat (bila APPS_SCRIPT_URL kosong).
+// Bila disambung ke Google Sheets, PIN disemak di pelayan (lihat Code.gs).
+const LOCAL_PIN_HASH = '37b959e725e0f1170bfbaadcb46c5657662ab1897544f1d876825210fbe60515';
 const DEFAULT_WA = '60174467698';
 const LS_DATA = 'wcc_bookings', LS_WA = 'wcc_wa_number';
+const REMOTE = !!APPS_SCRIPT_URL;
 
-const sb = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 const MONTHS = ['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'];
 const DAYS = ['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
 
-let bookings = [], view = new Date(), admin = sessionStorage.getItem('wcc_admin') === '1', filter = 'all', usingLocal = !sb;
+let adminPin = sessionStorage.getItem('wcc_pin') || '';
+let bookings = [], view = new Date(), filter = 'all', usingLocal = !REMOTE;
+let admin = sessionStorage.getItem('wcc_admin') === '1' && (!REMOTE || !!adminPin);
 view.setDate(1);
 
 /* ===== UTIL ===== */
@@ -243,43 +233,61 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const fmtDate = ds => { const [y,m,d] = ds.split('-').map(Number); const dt = new Date(y,m-1,d); return `${DAYS[dt.getDay()]}, ${d} ${MONTHS[m-1]} ${y}`; };
 const waNum = () => (localStorage.getItem(LS_WA) || DEFAULT_WA).replace(/\D/g, '');
 const waLink = msg => `https://wa.me/${waNum()}?text=${encodeURIComponent(msg)}`;
-function toast(t){ const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(()=>el.classList.add('hidden'), 3200); }
+function toast(t, ms = 3200){ const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(()=>el.classList.add('hidden'), ms); }
 function openM(html){ $('mc').innerHTML = html; $('modal').classList.remove('hidden'); $('mc').classList.remove('pop'); void $('mc').offsetWidth; $('mc').classList.add('pop'); }
 function closeM(){ $('modal').classList.add('hidden'); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeM(); });
 
-/* ===== DATA ===== */
+/* ===== DATA (Google Sheets melalui Apps Script) ===== */
 const persist = () => localStorage.setItem(LS_DATA, JSON.stringify(bookings));
+const normB = b => ({ ...b, date: String(b.date).slice(0, 10) });
+const errMsg = e => (e && e.message) || String(e);
+const rowOf = b => ({ id:b.id, date:b.date, customer_name:b.customer_name, phone:b.phone, slot:b.slot, status:b.status, package_type:b.package_type, location:b.location, notes:b.notes });
+let syncErr = '';
+
+async function api(action, payload = {}){
+  const res = await fetch(APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, pin: adminPin, ...payload }) });
+  const j = await res.json();
+  if (!j.ok) throw new Error(j.error || 'Ralat pelayan');
+  return j;
+}
+function showNote(){
+  const n = $('syncNote');
+  if (!usingLocal) { n.textContent = ''; return; }
+  if (REMOTE) n.textContent = admin ? `Tidak dapat berhubung dengan Google Sheets: ${syncErr || 'tiada sambungan'}. Paparan guna data tersimpan terakhir.`
+                                    : 'Tidak dapat menyemak data terkini. Sila tanya kami melalui WhatsApp untuk pastikan ketersediaan.';
+  else n.textContent = admin ? 'Google Sheets belum disambung (isi APPS_SCRIPT_URL). Data hanya disimpan pada peranti ini.'
+                             : 'Data dipaparkan daripada storan setempat peranti ini.';
+}
 async function loadData(){
   try { bookings = JSON.parse(localStorage.getItem(LS_DATA) || '[]'); } catch { bookings = []; }
-  if (sb) {
+  if (REMOTE) {
     try {
-      const { data, error } = await sb.from('bookings').select('*').order('date', { ascending: true });
-      if (error) throw error;
-      bookings = data; usingLocal = false; persist();
-    } catch (e) { usingLocal = true; console.warn('Supabase gagal, guna localStorage', e); }
+      const j = await api(admin ? 'adminList' : 'list');
+      bookings = (j.data || []).map(normB); usingLocal = false; syncErr = ''; persist();
+    } catch (e) {
+      usingLocal = true; syncErr = errMsg(e); console.warn('Google Sheets gagal:', e);
+      if (admin && /PIN/.test(syncErr)) logout();
+    }
   }
-  $('syncNote').textContent = usingLocal ? 'Data dipaparkan daripada storan setempat peranti ini.' : '';
+  showNote();
 }
 async function saveBooking(b){
-  const row = { date:b.date, customer_name:b.customer_name, phone:b.phone, slot:b.slot, status:b.status, package_type:b.package_type, location:b.location, notes:b.notes };
-  const isNew = !b.id;
-  if (sb) {
-    try {
-      if (isNew) { const { data, error } = await sb.from('bookings').insert(row).select().single(); if (error) throw error; b.id = data.id; }
-      else { const { error } = await sb.from('bookings').update(row).eq('id', b.id); if (error) throw error; }
-    } catch (e) { toast('Supabase tidak dapat dihubungi. Disimpan secara setempat.'); usingLocal = true; if (isNew) b.id = 'l' + Date.now(); }
-  } else if (isNew) b.id = 'l' + Date.now();
-  const i = bookings.findIndex(x => String(x.id) === String(b.id));
+  const oldId = b.id;
+  if (REMOTE) {
+    try { const j = await api('save', { booking: rowOf(b) }); b.id = j.id; usingLocal = false; syncErr = ''; }
+    catch (e) { syncErr = errMsg(e); showNote(); toast('Gagal simpan: ' + syncErr, 9000); return false; }
+  } else if (!oldId) b.id = 'l' + Date.now();
+  const i = bookings.findIndex(x => String(x.id) === String(oldId ?? b.id));
   if (i >= 0) bookings[i] = { ...bookings[i], ...b }; else bookings.push(b);
-  persist();
+  persist(); showNote(); return true;
 }
 async function removeBooking(id){
-  if (sb && !String(id).startsWith('l')) {
-    try { const { error } = await sb.from('bookings').delete().eq('id', id); if (error) throw error; }
-    catch (e) { toast('Supabase tidak dapat dihubungi. Dipadam secara setempat.'); usingLocal = true; }
+  if (REMOTE) {
+    try { await api('delete', { id }); usingLocal = false; syncErr = ''; }
+    catch (e) { syncErr = errMsg(e); showNote(); toast('Gagal padam: ' + syncErr, 9000); return false; }
   }
-  bookings = bookings.filter(b => String(b.id) !== String(id)); persist();
+  bookings = bookings.filter(b => String(b.id) !== String(id)); persist(); return true;
 }
 
 /* ===== STATUS HARI ===== */
@@ -385,15 +393,41 @@ function pinModal(){
     <p id="pinErr" class="hidden text-sm text-ember font-semibold mt-2">PIN tidak tepat.</p>
     <div class="grid grid-cols-2 gap-2 mt-4">
       <button onclick="closeM()" class="border border-orange-200 rounded-xl py-3 font-bold">Batal</button>
-      <button onclick="checkPin()" class="bg-ember hover:bg-embdk text-white rounded-xl py-3 font-bold">Masuk</button>
+      <button id="pinGo" onclick="checkPin()" class="bg-ember hover:bg-embdk text-white rounded-xl py-3 font-bold">Masuk</button>
     </div>`);
   setTimeout(() => $('pinIn') && $('pinIn').focus(), 50);
 }
-function checkPin(){
-  if ($('pinIn').value === ADMIN_PIN) { admin = true; sessionStorage.setItem('wcc_admin', '1'); closeM(); applyAdmin(); toast('Mod admin diaktifkan'); }
-  else { $('pinErr').classList.remove('hidden'); $('pinIn').value = ''; $('pinIn').focus(); }
+async function sha256(t){
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
-function logout(){ admin = false; sessionStorage.removeItem('wcc_admin'); applyAdmin(); toast('Anda telah keluar daripada mod admin'); }
+async function checkPin(){
+  const pin = $('pinIn').value, btn = $('pinGo');
+  if (!pin) return;
+  btn.disabled = true; btn.textContent = 'Menyemak...';
+  let ok = false, net = '';
+  if (REMOTE) {
+    adminPin = pin;
+    try { await api('login'); ok = true; } catch (e) { adminPin = ''; if (!/PIN/.test(errMsg(e))) net = errMsg(e); }
+  } else {
+    try { ok = (await sha256(pin)) === LOCAL_PIN_HASH; } catch (e) { net = 'Pelayar tidak menyokong semakan PIN.'; }
+  }
+  if (ok) {
+    admin = true; sessionStorage.setItem('wcc_admin', '1'); if (REMOTE) sessionStorage.setItem('wcc_pin', adminPin);
+    closeM(); await loadData(); applyAdmin(); toast('Mod admin diaktifkan');
+  } else {
+    btn.disabled = false; btn.textContent = 'Masuk';
+    $('pinErr').textContent = net ? 'Tidak dapat berhubung: ' + net : 'PIN tidak tepat.';
+    $('pinErr').classList.remove('hidden'); $('pinIn').value = ''; $('pinIn').focus();
+  }
+}
+function logout(){
+  admin = false; adminPin = '';
+  sessionStorage.removeItem('wcc_admin'); sessionStorage.removeItem('wcc_pin');
+  if (REMOTE) { bookings = bookings.map(b => ({ date: b.date, slot: b.slot, status: b.status })); persist(); } // buang data peribadi daripada peranti
+  applyAdmin(); toast('Anda telah keluar daripada mod admin');
+  if (REMOTE) loadData().then(refresh);
+}
 function applyAdmin(){
   $('adminBanner').classList.toggle('hidden', !admin);
   $('adminPanel').classList.toggle('hidden', !admin);
@@ -402,7 +436,7 @@ function applyAdmin(){
   refresh();
 }
 function refresh(){
-  renderCal();
+  renderCal(); showNote();
   if (!admin) return;
   const t = todayStr(), up = bookings.filter(b => b.date >= t && b.status !== 'done').length;
   $('stats').textContent = `${bookings.length} rekod, ${up} akan datang`;
@@ -469,11 +503,12 @@ async function submitForm(){
   if (!name) return toast('Sila isi nama pelanggan.');
   const id = $('fId').value;
   const b = { id: id || undefined, date, customer_name: name, phone: $('fPhone').value.trim(), slot: $('fSlot').value, status: $('fStatus').value, package_type: $('fPkg').value.trim(), location: $('fLoc').value.trim(), notes: $('fNotes').value.trim() };
-  await saveBooking(b); closeM(); refresh(); toast('Tempahan disimpan');
+  const ok = await saveBooking(b); if (!ok) return;
+  closeM(); refresh(); toast('Tempahan disimpan');
 }
 async function toggleDone(id){
   const b = bookings.find(x => String(x.id) === String(id)); if (!b) return;
-  await saveBooking({ ...b, status: b.status === 'done' ? 'booked' : 'done' });
+  const ok = await saveBooking({ ...b, status: b.status === 'done' ? 'booked' : 'done' }); if (!ok) return;
   closeM(); refresh(); toast(b.status === 'done' ? 'Tarikh dibuka semula' : 'Ditandakan selesai');
 }
 function delBooking(id){
@@ -483,7 +518,7 @@ function delBooking(id){
       <button onclick="closeM()" class="border border-orange-200 rounded-xl py-3 font-bold">Batal</button>
       <button onclick="confirmDel('${id}')" class="bg-red-600 hover:bg-red-700 text-white rounded-xl py-3 font-bold">Padam</button></div></div>`);
 }
-async function confirmDel(id){ await removeBooking(id); closeM(); refresh(); toast('Tempahan dipadam'); }
+async function confirmDel(id){ const ok = await removeBooking(id); closeM(); refresh(); if (ok) toast('Tempahan dipadam'); }
 
 /* ===== MULA ===== */
 (async function init(){
